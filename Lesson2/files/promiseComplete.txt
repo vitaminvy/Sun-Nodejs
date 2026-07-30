@@ -1,0 +1,4 @@
+Hello from starter.txt!
+This is a test file for Node.js fs.readFile.
+
+ Nice to meet you

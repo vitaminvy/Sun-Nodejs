@@ -1,0 +1,21 @@
+{
+  "name": "lesson5",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "sever.js",
+  "scripts": {
+    "start": "node sever",
+    "dev": "nodemon"
+  },
+  "dependencies": {
+    "date": "^2.0.6",
+    "date-fns": "^4.4.0",
+    "uuid": "^14.0.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

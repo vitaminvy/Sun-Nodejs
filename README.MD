@@ -972,3 +972,430 @@ Sau Lesson5, cần nắm được:
 - Status code `404` nghĩa là không tìm thấy tài nguyên.
 - Status code `500` nghĩa là server gặp lỗi khi xử lý request.
 - Có thể kết hợp `EventEmitter` với `logEvents()` để ghi request log và error log.
+
+# Lesson 6: Express.js Cơ Bản
+
+## 1. Express.js Là Gì?
+
+Express.js là framework web cho Node.js.
+
+Ở Lesson5, server được tạo bằng module core `http`, nên phải tự xử lý rất nhiều việc:
+
+- Tự kiểm tra `req.url`.
+- Tự xác định `Content-Type`.
+- Tự đọc file bằng `fs`.
+- Tự xử lý redirect.
+- Tự xử lý 404.
+
+Với Express, những việc này được viết ngắn gọn hơn bằng route và middleware.
+
+Ví dụ:
+
+```js
+app.get("/", (req, res) => {
+    res.send("Hello World");
+});
+```
+
+Ý nghĩa:
+
+- Khi browser gửi request `GET /`, Express sẽ chạy callback này.
+- `req` là request từ client.
+- `res` là response server gửi về client.
+
+## 2. Cài Và Chạy Express
+
+Trong `Lesson6/package.json`, project dùng Express:
+
+```json
+"dependencies": {
+    "express": "^5.2.1"
+}
+```
+
+Các script:
+
+```json
+"scripts": {
+    "start": "node sever",
+    "dev": "nodemon"
+}
+```
+
+Chạy server:
+
+```sh
+cd Lesson6
+npm start
+```
+
+Hoặc chạy với nodemon:
+
+```sh
+npm run dev
+```
+
+Nếu sửa code mà browser vẫn hiện kết quả cũ, cần restart server:
+
+```txt
+Ctrl + C
+npm start
+```
+
+## 3. Tạo App Express
+
+Code cơ bản:
+
+```js
+const PORT = process.env.PORT || 3500;
+const path = require("path");
+const express = require("express");
+const app = express();
+```
+
+Ý nghĩa:
+
+- `express`: import thư viện Express.
+- `app`: ứng dụng web Express.
+- `path`: module core của Node.js, dùng để tạo đường dẫn file.
+- `PORT`: cổng server sẽ chạy, mặc định là `3500`.
+
+Chạy server:
+
+```js
+app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+});
+```
+
+`app.listen()` nên đặt ở cuối file, sau khi đã khai báo route.
+
+## 4. Route Với `app.get()`
+
+`app.get()` dùng để đăng ký route cho request HTTP method `GET`.
+
+Cú pháp:
+
+```js
+app.get(path, handler);
+```
+
+Ví dụ:
+
+```js
+app.get("/", (req, res) => {
+    res.send("Hello World");
+});
+```
+
+Khi mở:
+
+```txt
+http://localhost:3500/
+```
+
+Server trả về:
+
+```txt
+Hello World
+```
+
+## 5. Gửi File HTML Với `res.sendFile()`
+
+`res.sendFile()` dùng để gửi một file về browser.
+
+Ví dụ:
+
+```js
+app.get("/", (req, res) => {
+    res.sendFile(path.join(__dirname, "views", "index.html"));
+});
+```
+
+Ý nghĩa:
+
+- `__dirname`: đường dẫn tuyệt đối tới folder hiện tại.
+- `path.join(...)`: ghép đường dẫn an toàn.
+- `res.sendFile(...)`: gửi file HTML về client.
+
+`sendFile()` cần đường dẫn tuyệt đối, nên thường dùng chung với:
+
+```js
+path.join(__dirname, "views", "index.html")
+```
+
+## 6. Route Cho `/`, `/index` Và `/index.html`
+
+Có thể viết route bằng regex thật:
+
+```js
+app.get(/^\/$|\/index(\.html)?$/, (req, res) => {
+    res.sendFile(path.join(__dirname, "views", "index.html"));
+});
+```
+
+Route này xử lý được:
+
+```txt
+http://localhost:3500/
+http://localhost:3500/index
+http://localhost:3500/index.html
+```
+
+Giải thích regex:
+
+- `^\/$`: khớp chính xác với `/`.
+- `|`: hoặc.
+- `\/index`: khớp với `/index`.
+- `(\.html)?`: phần `.html` có thể có hoặc không.
+- `$`: kết thúc URL.
+
+Lưu ý quan trọng:
+
+```js
+app.get('^/$|/index.html', ...)
+```
+
+Cách trên là string, không phải regex thật. Với Express 5, nên dùng regex thật:
+
+```js
+app.get(/^\/$|\/index(\.html)?$/, ...)
+```
+
+Hoặc viết dễ hiểu hơn bằng array:
+
+```js
+app.get(["/", "/index.html"], (req, res) => {
+    res.sendFile(path.join(__dirname, "views", "index.html"));
+});
+```
+
+## 7. Route Cho Trang Mới
+
+Route cho `new-page.html`:
+
+```js
+app.get(/^\/new-page(\.html)?$/, (req, res) => {
+    res.sendFile(path.join(__dirname, "views", "new-page.html"));
+});
+```
+
+Route này xử lý được:
+
+```txt
+http://localhost:3500/new-page
+http://localhost:3500/new-page.html
+```
+
+## 8. Redirect Với `res.redirect()`
+
+Redirect nghĩa là chuyển browser từ URL này sang URL khác.
+
+Ví dụ:
+
+```js
+app.get(/^\/old-page(\.html)?$/, (req, res) => {
+    res.redirect(301, "/new-page.html");
+});
+```
+
+Khi mở:
+
+```txt
+http://localhost:3500/old-page.html
+```
+
+Browser sẽ được chuyển sang:
+
+```txt
+http://localhost:3500/new-page.html
+```
+
+Ý nghĩa:
+
+- `301`: redirect vĩnh viễn.
+- Nếu không truyền status code, Express mặc định dùng `302`.
+
+Ví dụ:
+
+```js
+res.redirect("/new-page.html");
+```
+
+Cách này tương đương redirect tạm thời với status code `302`.
+
+## 9. Route Handler Và `next()`
+
+Một route có thể có nhiều handler.
+
+Ví dụ:
+
+```js
+app.get(/^\/hello(\.html)?$/, (req, res, next) => {
+    console.log("attempted to load hello.html");
+    next();
+}, (req, res) => {
+    res.send("Hello World");
+});
+```
+
+Luồng chạy:
+
+1. Browser request `/hello` hoặc `/hello.html`.
+2. Handler thứ nhất chạy và log ra terminal.
+3. `next()` được gọi.
+4. Express chuyển sang handler tiếp theo.
+5. Handler cuối gửi response `"Hello World"`.
+
+Nếu không gọi `next()`, handler phía sau sẽ không chạy.
+
+## 10. Middleware Chain
+
+Có thể tách middleware thành nhiều function riêng:
+
+```js
+const one = (req, res, next) => {
+    console.log("one");
+    next();
+};
+
+const two = (req, res, next) => {
+    console.log("two");
+    next();
+};
+
+const three = (req, res) => {
+    console.log("three");
+    res.send("Finished!");
+};
+```
+
+Đăng ký route:
+
+```js
+app.get(/^\/chain(\.html)?$/, [one, two, three]);
+```
+
+Khi mở:
+
+```txt
+http://localhost:3500/chain
+```
+
+Terminal sẽ log:
+
+```txt
+one
+two
+three
+```
+
+Browser nhận:
+
+```txt
+Finished!
+```
+
+## 11. Serve Static File Với `express.static()`
+
+Nếu muốn browser mở trực tiếp file trong folder như `css`, `data`, `img`, dùng `express.static()`.
+
+Ví dụ:
+
+```js
+app.use("/css", express.static(path.join(__dirname, "css")));
+app.use("/data", express.static(path.join(__dirname, "data")));
+app.use("/img", express.static(path.join(__dirname, "img")));
+```
+
+Ý nghĩa:
+
+- Request `/css/style.css` sẽ lấy file `Lesson6/css/style.css`.
+- Request `/data/data.json` sẽ lấy file `Lesson6/data/data.json`.
+- Request `/img/img1.jpg` sẽ lấy file `Lesson6/img/img1.jpg`.
+
+Nếu không có `express.static()`, Express sẽ không tự động serve file tĩnh. Khi đó browser có thể báo:
+
+```txt
+Cannot GET /data/data.json
+```
+
+## 12. `Cannot GET ...` Nghĩa Là Gì?
+
+Ví dụ browser hiện:
+
+```txt
+Cannot GET /index.html
+```
+
+Nghĩa là Express đã nhận request `GET /index.html`, nhưng không tìm thấy route nào khớp với URL đó.
+
+Các nguyên nhân thường gặp:
+
+- Chưa khai báo route `/index.html`.
+- Viết regex dưới dạng string thay vì regex thật.
+- Chưa restart server sau khi sửa code.
+- Đang chạy nhầm folder hoặc nhầm file server.
+- File HTML tồn tại, nhưng chưa có route hoặc static middleware để gửi file đó.
+
+Ví dụ route cụ thể:
+
+```js
+app.get("/index.html", (req, res) => {
+    res.sendFile(path.join(__dirname, "views", "index.html"));
+});
+```
+
+Ví dụ route regex:
+
+```js
+app.get(/^\/$|\/index(\.html)?$/, (req, res) => {
+    res.sendFile(path.join(__dirname, "views", "index.html"));
+});
+```
+
+## 13. Các URL Có Thể Thử
+
+Với route trong Lesson6, có thể thử:
+
+```txt
+http://localhost:3500/
+http://localhost:3500/index
+http://localhost:3500/index.html
+http://localhost:3500/new-page
+http://localhost:3500/new-page.html
+http://localhost:3500/old-page
+http://localhost:3500/old-page.html
+http://localhost:3500/hello
+http://localhost:3500/hello.html
+http://localhost:3500/chain
+http://localhost:3500/chain.html
+```
+
+Nếu đã thêm `express.static()` thì có thể thử thêm:
+
+```txt
+http://localhost:3500/css/style.css
+http://localhost:3500/data/data.json
+http://localhost:3500/data/data.txt
+http://localhost:3500/img/img1.jpg
+```
+
+## 14. Tổng Kết Lesson6
+
+Sau Lesson6, cần nắm được:
+
+- Express giúp tạo web server ngắn gọn hơn core module `http`.
+- `app.get()` dùng để đăng ký route cho method `GET`.
+- `req` là request từ client.
+- `res` là response gửi về client.
+- `res.send()` dùng để gửi text hoặc HTML đơn giản.
+- `res.sendFile()` dùng để gửi file.
+- `path.join(__dirname, ...)` giúp tạo đường dẫn tuyệt đối an toàn.
+- Có thể dùng regex thật trong route Express.
+- Không nên nhầm regex thật `/.../` với string `'...'`.
+- `res.redirect()` dùng để chuyển hướng URL.
+- `next()` dùng để chuyển request sang handler tiếp theo.
+- Middleware chain chạy theo thứ tự.
+- `express.static()` dùng để serve static file như CSS, JSON, TXT và image.
+- `Cannot GET ...` nghĩa là chưa có route hoặc middleware nào xử lý URL đó.

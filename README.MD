@@ -521,3 +521,454 @@ Sau Lesson3, cần nắm được:
 - `date-fns` giúp định dạng ngày giờ.
 - `uuid` giúp tạo id ngẫu nhiên.
 - `scripts` giúp chạy project bằng các lệnh npm ngắn gọn.
+
+# Lesson 4: Events Và Ghi Log Trong Node.js
+
+## 1. Tổng Quan Về Events
+
+`events` là core module có sẵn trong Node.js, dùng để làm việc với cơ chế sự kiện.
+
+Trong Lesson4, các file chính đang học là:
+
+```bash
+Lesson4/index.js
+Lesson4/logEvents.js
+```
+
+Chạy file bằng lệnh:
+
+```bash
+cd Lesson4
+npm start
+```
+
+Hoặc chạy trực tiếp bằng Node.js:
+
+```bash
+node Lesson4/index.js
+```
+
+Khi chạy, chương trình sẽ phát một event sau 1 giây và ghi log vào file:
+
+```bash
+Lesson4/logs/evenLog.txt
+```
+
+## 2. Sử Dụng `EventEmitter`
+
+`EventEmitter` là class dùng để tạo, lắng nghe và phát sự kiện trong Node.js.
+
+Trong `Lesson4/index.js`:
+
+```js
+const logEvents = require("./logEvents");
+const EventEmitter = require("events");
+
+class MyEmitter extends EventEmitter {};
+
+const myEmmitter = new MyEmitter();
+
+myEmmitter.on("log", (msg) => logEvents(msg));
+
+setTimeout(() => {
+    myEmmitter.emit("log", "log event emiited!");
+}, 1000);
+```
+
+Ý nghĩa:
+
+- `require("events")`: import core module `events`.
+- `EventEmitter`: class có sẵn của Node.js để xử lý event.
+- `class MyEmitter extends EventEmitter`: tạo class mới kế thừa `EventEmitter`.
+- `new MyEmitter()`: tạo object có thể đăng ký và phát event.
+- `on("log", callback)`: đăng ký listener cho event tên là `log`.
+- `emit("log", message)`: phát event `log` và truyền message vào callback.
+- `setTimeout()`: trì hoãn việc phát event sau 1 giây.
+
+## 3. Tách Logic Ghi Log Thành Module Riêng
+
+Trong `Lesson4/logEvents.js`, logic ghi log được tách thành function riêng rồi export ra ngoài.
+
+```js
+const { format } = require("date-fns");
+const { v4: uuid } = require("uuid");
+const fs = require("fs");
+const fsPromises = require("fs").promises;
+const path = require("path");
+
+const logEvents = async (message) => {
+    const dateTime = format(new Date(), "yyyyMMdd\tHH:mm:ss\n");
+    const logItem = `${dateTime}\t ${uuid()}\t${message}`;
+    console.log(logItem);
+
+    try {
+        if (!fs.existsSync(path.join(__dirname, "logs"))) {
+            await fsPromises.mkdir(path.join(__dirname, "logs"));
+        }
+
+        await fsPromises.appendFile(
+            path.join(__dirname, "logs", "evenLog.txt"),
+            logItem
+        );
+    } catch (err) {
+        console.error(err);
+    }
+};
+
+module.exports = logEvents;
+```
+
+Ý nghĩa:
+
+- `format(new Date(), "yyyyMMdd\tHH:mm:ss\n")`: format thời gian hiện tại.
+- `uuid()`: tạo id ngẫu nhiên cho từng dòng log.
+- `fs.existsSync()`: kiểm tra thư mục `logs` đã tồn tại chưa.
+- `fsPromises.mkdir()`: tạo thư mục `logs` nếu chưa có.
+- `fsPromises.appendFile()`: thêm nội dung log vào cuối file.
+- `path.join()`: nối đường dẫn an toàn.
+- `module.exports = logEvents`: export function để file khác dùng được.
+
+## 4. Luồng Hoạt Động Của Lesson4
+
+Luồng chạy chính:
+
+1. `index.js` import function `logEvents`.
+2. `index.js` tạo class `MyEmitter` kế thừa `EventEmitter`.
+3. Object `myEmmitter` đăng ký listener cho event `log`.
+4. Sau 1 giây, `emit()` phát event `log`.
+5. Listener nhận message và gọi `logEvents(msg)`.
+6. `logEvents()` tạo dòng log gồm thời gian, UUID và message.
+7. Dòng log được in ra terminal và ghi thêm vào `logs/evenLog.txt`.
+
+Ví dụ một dòng log:
+
+```txt
+20260730    21:10:13
+     6d237ea6-9147-4084-a6f4-d46cd2f04c3d    log event emiited!
+```
+
+UUID và thời gian sẽ thay đổi mỗi lần chạy.
+
+## 5. `on()` Và `emit()` Khác Nhau Như Thế Nào?
+
+Trong `EventEmitter`, hai method quan trọng nhất là `on()` và `emit()`.
+
+- `on()`: đăng ký việc cần làm khi event xảy ra.
+- `emit()`: phát event để các listener đã đăng ký được chạy.
+
+Nếu chỉ có `on()` mà không có `emit()`, callback sẽ không chạy.
+
+Nếu `emit()` một event chưa được đăng ký bằng `on()`, sẽ không có listener nào xử lý event đó.
+
+## 6. Tổng Kết Lesson4
+
+Sau Lesson4, cần nắm được:
+
+- `events` là core module dùng để xử lý sự kiện trong Node.js.
+- `EventEmitter` cho phép tạo object có thể lắng nghe và phát event.
+- `on()` dùng để đăng ký listener cho event.
+- `emit()` dùng để phát event.
+- Có thể truyền dữ liệu từ `emit()` vào callback của `on()`.
+- Có thể dùng `setTimeout()` để trì hoãn việc phát event.
+- Nên tách logic riêng ra module khác để code dễ quản lý.
+- `logEvents.js` dùng `date-fns`, `uuid`, `fs.promises` và `path` để tạo log.
+- `appendFile()` giúp ghi thêm log mới mà không xóa log cũ.
+
+# Lesson 5: Tạo HTTP Server Bằng Node.js
+
+## 1. Tổng Quan Về HTTP Server
+
+Trong Node.js, có thể dùng core module `http` để tự tạo server mà không cần framework bên ngoài.
+
+Trong Lesson5, các file chính đang học là:
+
+```bash
+Lesson5/sever.js
+Lesson5/logEvents.js
+Lesson5/views/index.html
+Lesson5/views/404.html
+Lesson5/views/new-page.html
+Lesson5/views/subdir/index.html
+Lesson5/views/subdir/test.html
+```
+
+Chạy server bằng lệnh:
+
+```bash
+cd Lesson5
+npm start
+```
+
+Hoặc chạy bằng nodemon trong lúc phát triển:
+
+```bash
+npm run dev
+```
+
+Server đang chạy ở port:
+
+```js
+const PORT = process.env.PORT || 3500;
+```
+
+Sau khi chạy, có thể mở browser tại:
+
+```txt
+http://localhost:3500
+```
+
+## 2. Tạo Server Với Module `http`
+
+Trong `Lesson5/sever.js`, server được tạo bằng `http.createServer()`.
+
+```js
+const http = require("http");
+
+const server = http.createServer((req, res) => {
+    console.log(req.url, req.method);
+});
+
+server.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+});
+```
+
+Ý nghĩa:
+
+- `require("http")`: import core module `http`.
+- `http.createServer()`: tạo HTTP server.
+- `req`: request, chứa thông tin client gửi lên server.
+- `res`: response, dùng để gửi dữ liệu từ server về client.
+- `req.url`: đường dẫn client đang request, ví dụ `/`, `/new-page.html`, `/data/data.json`.
+- `req.method`: HTTP method, ví dụ `GET`, `POST`, `PUT`, `DELETE`.
+- `server.listen(PORT)`: mở server và lắng nghe request trên port đã chọn.
+
+## 3. Ghi Log Request Bằng EventEmitter
+
+Lesson5 tiếp tục dùng `EventEmitter` để ghi log, nhưng lần này log có thể ghi vào nhiều file khác nhau.
+
+Trong `Lesson5/sever.js`:
+
+```js
+const logEvents = require("./logEvents");
+const EventEmitter = require("events");
+
+class MyEmitter extends EventEmitter {};
+
+const myEmmitter = new MyEmitter();
+
+myEmmitter.on("log", (msg, fileName) => logEvents(msg, fileName));
+```
+
+Khi có request mới:
+
+```js
+myEmmitter.emit("log", `${req.url}\t${req.method}`, "reqLog.txt");
+```
+
+Ý nghĩa:
+
+- Mỗi request sẽ được ghi vào `Lesson5/logs/reqLog.txt`.
+- Nếu server gặp lỗi, lỗi sẽ được ghi vào `Lesson5/logs/errLog.txt`.
+- `emit()` truyền cả message và tên file log vào listener.
+
+## 4. Function `serveFile()`
+
+`serveFile()` là function bất đồng bộ dùng để đọc file và gửi nội dung file về browser.
+
+```js
+const serveFile = async (filePath, contentType, response) => {
+    try {
+        const rawData = await fsPromises.readFile(
+            filePath,
+            !contentType.includes("image") ? "utf8" : ""
+        );
+
+        const data = contentType === "application/json"
+            ? JSON.parse(rawData)
+            : rawData;
+
+        response.writeHead(
+            filePath.includes("404.html") ? 404 : 200,
+            { "Content-Type": contentType }
+        );
+
+        response.end(
+            contentType === "application/json"
+                ? JSON.stringify(data)
+                : data
+        );
+    } catch (err) {
+        myEmmitter.emit("log", `${err.name}:${err.message}`, "errLog.txt");
+        response.statusCode = 500;
+        response.end();
+    }
+};
+```
+
+Ý nghĩa:
+
+- `fsPromises.readFile()`: đọc nội dung file.
+- File text như HTML, CSS, JS, JSON, TXT được đọc bằng `"utf8"`.
+- File image không đọc bằng `"utf8"` vì image là dữ liệu binary.
+- `JSON.parse(rawData)`: chuyển JSON string thành JavaScript object.
+- `JSON.stringify(data)`: chuyển object về string trước khi gửi về client.
+- `response.writeHead(statusCode, headers)`: gửi status code và header.
+- `response.end(data)`: kết thúc response và gửi dữ liệu về browser.
+- Nếu file là `404.html`, server trả status code `404`.
+- Nếu có lỗi khi đọc file, server trả status code `500`.
+
+## 5. Xác Định `Content-Type`
+
+`Content-Type` cho browser biết server đang gửi loại dữ liệu nào.
+
+Trong Lesson5, content type được xác định dựa vào phần mở rộng của URL.
+
+```js
+const extension = path.extname(req.url);
+let contentType;
+
+switch (extension) {
+    case ".css":
+        contentType = "text/css";
+        break;
+    case ".js":
+        contentType = "text/javascript";
+        break;
+    case ".json":
+        contentType = "application/json";
+        break;
+    case ".jpg":
+        contentType = "image/jpeg";
+        break;
+    case ".png":
+        contentType = "image/png";
+        break;
+    case ".txt":
+        contentType = "text/plain";
+        break;
+    default:
+        contentType = "text/html";
+}
+```
+
+Một số ví dụ:
+
+- `/css/style.css` trả về `text/css`.
+- `/data/data.json` trả về `application/json`.
+- `/img/img1.jpg` trả về `image/jpeg`.
+- `/data/data.txt` trả về `text/plain`.
+- `/` hoặc `/new-page.html` trả về `text/html`.
+
+## 6. Tạo Đường Dẫn File Từ URL
+
+Server cần chuyển URL từ browser thành đường dẫn file thật trong project.
+
+```js
+let filePath = contentType === "text/html" && req.url === "/"
+    ? path.join(__dirname, "views", "index.html")
+    : contentType === "text/html" && req.url.slice(-1) === "/"
+        ? path.join(__dirname, "views", req.url, "index.html")
+        : contentType === "text/html"
+            ? path.join(__dirname, "views", req.url)
+            : path.join(__dirname, req.url);
+```
+
+Ý nghĩa:
+
+- Request `/` sẽ trả về `views/index.html`.
+- Request `/subdir/` sẽ trả về `views/subdir/index.html`.
+- Request `/new-page.html` sẽ trả về `views/new-page.html`.
+- Request static file như `/css/style.css` sẽ lấy từ `css/style.css`.
+- Request static file như `/data/data.json` sẽ lấy từ `data/data.json`.
+
+## 7. Tự Động Thêm Đuôi `.html`
+
+Trong code có xử lý để user không cần gõ đầy đủ `.html`.
+
+```js
+if (!extension && req.url.slice(-1) !== "/") {
+    filePath += ".html";
+}
+```
+
+Ví dụ:
+
+- `/new-page` sẽ được hiểu là `/new-page.html`.
+- `/subdir/test` sẽ được hiểu là `/subdir/test.html`.
+
+Điều này giúp URL gọn hơn và thân thiện hơn.
+
+## 8. Kiểm Tra File Tồn Tại, Redirect Và 404
+
+Sau khi tạo `filePath`, server kiểm tra file có tồn tại không.
+
+```js
+const fileExits = fs.existsSync(filePath);
+
+if (fileExits) {
+    serveFile(filePath, contentType, res);
+} else {
+    switch (path.parse(filePath).base) {
+        case "old-page.html":
+            res.writeHead(301, { "Location": "/new-page.html" });
+            res.end();
+            break;
+        case "www-page.html":
+            res.writeHead(301, { "Location": "/" });
+            res.end();
+            break;
+        default:
+            serveFile(path.join(__dirname, "views", "404.html"), "404.html", res);
+    }
+}
+```
+
+Ý nghĩa:
+
+- `fs.existsSync(filePath)`: kiểm tra file có tồn tại không.
+- Nếu file tồn tại, server đọc file và trả về browser.
+- Nếu request `/old-page.html`, server redirect sang `/new-page.html`.
+- Nếu request `/www-page.html`, server redirect về `/`.
+- `301`: status code redirect vĩnh viễn.
+- Nếu không có route phù hợp, server trả về trang `404.html`.
+
+## 9. Các Route Có Thể Thử
+
+Sau khi chạy server, có thể thử các URL sau:
+
+```txt
+http://localhost:3500/
+http://localhost:3500/new-page.html
+http://localhost:3500/new-page
+http://localhost:3500/subdir/
+http://localhost:3500/subdir/test.html
+http://localhost:3500/css/style.css
+http://localhost:3500/data/data.json
+http://localhost:3500/data/data.txt
+http://localhost:3500/img/img1.jpg
+http://localhost:3500/old-page.html
+http://localhost:3500/www-page.html
+```
+
+## 10. Tổng Kết Lesson5
+
+Sau Lesson5, cần nắm được:
+
+- Có thể tạo HTTP server bằng core module `http`.
+- `req` chứa thông tin request từ client.
+- `res` dùng để gửi response từ server về client.
+- `req.url` cho biết URL client đang request.
+- `req.method` cho biết HTTP method client đang dùng.
+- `Content-Type` giúp browser hiểu loại dữ liệu server trả về.
+- Có thể dùng `path.extname()` để lấy phần mở rộng của URL.
+- Có thể dùng `path.join()` để tạo đường dẫn file an toàn.
+- Có thể dùng `fs.existsSync()` để kiểm tra file có tồn tại không.
+- Có thể serve HTML, CSS, JSON, TXT và image bằng Node.js thuần.
+- `writeHead()` dùng để gửi status code và headers.
+- `response.end()` dùng để kết thúc response.
+- Status code `200` nghĩa là request thành công.
+- Status code `301` nghĩa là redirect.
+- Status code `404` nghĩa là không tìm thấy tài nguyên.
+- Status code `500` nghĩa là server gặp lỗi khi xử lý request.
+- Có thể kết hợp `EventEmitter` với `logEvents()` để ghi request log và error log.

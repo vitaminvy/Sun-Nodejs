@@ -1399,3 +1399,549 @@ Sau Lesson6, cần nắm được:
 - Middleware chain chạy theo thứ tự.
 - `express.static()` dùng để serve static file như CSS, JSON, TXT và image.
 - `Cannot GET ...` nghĩa là chưa có route hoặc middleware nào xử lý URL đó.
+
+# Lesson 7: Middleware Và CORS Trong Express.js
+
+## 1. Tổng Quan Lesson7
+
+Lesson7 tiếp tục dùng Express, nhưng tập trung nhiều hơn vào middleware.
+
+Trong Lesson7, các file chính đang học là:
+
+```bash
+Lesson7/sever.js
+Lesson7/middleware/logEvents.js
+Lesson7/middleware/errorHandler.js
+Lesson7/public/css/style.css
+Lesson7/public/text/data.txt
+Lesson7/public/img/img1.jpg
+Lesson7/views/index.html
+Lesson7/views/new-page.html
+Lesson7/views/404.html
+```
+
+Chạy server:
+
+```bash
+cd Lesson7
+npm start
+```
+
+Hoặc chạy với nodemon:
+
+```bash
+npm run dev
+```
+
+Server chạy ở port:
+
+```js
+const PORT = process.env.PORT || 3500;
+```
+
+Sau khi chạy, có thể mở:
+
+```txt
+http://localhost:3500
+```
+
+## 2. Middleware Là Gì?
+
+Middleware là function chạy ở giữa request và response.
+
+Khi client gửi request tới server, Express có thể cho request đi qua nhiều middleware trước khi tới route handler cuối cùng.
+
+Cú pháp đăng ký middleware:
+
+```js
+app.use(middlewareFunction);
+```
+
+Ví dụ trong `Lesson7/sever.js`:
+
+```js
+app.use(logger);
+app.use(cors(corsOptions));
+app.use(express.urlencoded({ extended: false }));
+app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
+```
+
+Ý nghĩa:
+
+- `logger`: custom middleware tự viết để ghi log request.
+- `cors(corsOptions)`: middleware xử lý CORS.
+- `express.urlencoded()`: đọc dữ liệu form HTML.
+- `express.json()`: đọc dữ liệu JSON.
+- `express.static()`: phục vụ file tĩnh trong thư mục `public`.
+
+Thứ tự middleware rất quan trọng vì Express chạy middleware từ trên xuống dưới.
+
+## 3. Custom Middleware Logger
+
+Trong `Lesson7/middleware/logEvents.js`, function `logger` được dùng để ghi log mỗi request.
+
+```js
+const logger = (req, res, next) => {
+    logEvents(`${req.method}\t${req.headers.origin}\t${req.url}`, "reqLog.txt");
+    console.log(`${req.method}  ${req.path}`);
+    next();
+};
+```
+
+Ý nghĩa:
+
+- `req.method`: HTTP method, ví dụ `GET`, `POST`, `PUT`, `DELETE`.
+- `req.headers.origin`: origin gửi request tới server.
+- `req.url`: URL client đang request.
+- `logEvents(..., "reqLog.txt")`: ghi log request vào file `reqLog.txt`.
+- `next()`: cho request đi tiếp sang middleware hoặc route tiếp theo.
+
+Nếu quên gọi `next()`, request có thể bị đứng lại và browser không nhận được response.
+
+## 4. Tách Logic Log Thành Module Riêng
+
+Function `logEvents` chịu trách nhiệm tạo nội dung log và ghi vào file.
+
+```js
+const logEvents = async (message, logName) => {
+    const dateTime = format(new Date(), "yyyyMMdd\tHH:mm:ss");
+    const logItem = `${dateTime}\t${uuid()}\t${message}\n`;
+
+    try {
+        if (!fs.existsSync(path.join(__dirname, "..", "logs"))) {
+            await fsPromises.mkdir(path.join(__dirname, "..", "logs"));
+        }
+
+        await fsPromises.appendFile(
+            path.join(__dirname, "..", "logs", logName),
+            logItem
+        );
+    } catch (err) {
+        console.error(err);
+    }
+};
+```
+
+Ý nghĩa:
+
+- `date-fns`: format thời gian log.
+- `uuid`: tạo id riêng cho từng dòng log.
+- `fs.existsSync()`: kiểm tra thư mục `logs` đã tồn tại chưa.
+- `fsPromises.mkdir()`: tạo thư mục `logs` nếu chưa có.
+- `fsPromises.appendFile()`: ghi thêm log mới vào cuối file.
+- `path.join(__dirname, "..", "logs")`: đi từ thư mục `middleware` ra thư mục cha rồi vào `logs`.
+
+Cuối file export nhiều function:
+
+```js
+module.exports = { logger, logEvents };
+```
+
+Khi import:
+
+```js
+const { logger } = require("./middleware/logEvents");
+```
+
+Hoặc:
+
+```js
+const { logEvents } = require("./logEvents");
+```
+
+## 5. CORS Là Gì?
+
+CORS là viết tắt của Cross-Origin Resource Sharing.
+
+CORS quyết định website từ origin nào được phép gọi request tới server.
+
+Ví dụ origin:
+
+```txt
+http://127.0.0.1:5500
+http://localhost:3500
+https://www.yoursite.com
+```
+
+Trong Lesson7 có dùng package `cors`:
+
+```js
+const cors = require("cors");
+```
+
+Trong `Lesson7/package.json`, `cors` được khai báo trong `dependencies`:
+
+```json
+"dependencies": {
+    "cors": "^2.8.6",
+    "date": "^2.0.6",
+    "date-fns": "^4.4.0",
+    "express": "^5.2.1",
+    "uuid": "^14.0.1"
+}
+```
+
+## 6. Cấu Hình CORS Với Whitelist
+
+Whitelist là danh sách origin được phép gọi tới server.
+
+```js
+const whiteList = [
+    "https://www.yoursite.com",
+    "http://127.0.0.1:5500",
+    "http://localhost:3500"
+];
+```
+
+`corsOptions` dùng để kiểm tra request origin:
+
+```js
+const corsOptions = {
+    origin: (origin, callback) => {
+        if (whiteList.indexOf(origin) !== -1 || !origin) {
+            callback(null, true);
+        } else {
+            callback(new Error("Not allowed by CORS"));
+        }
+    },
+    optionsSuccessStatus: 200
+};
+```
+
+Ý nghĩa:
+
+- Nếu `origin` nằm trong `whiteList`, request được phép đi tiếp.
+- Nếu `!origin`, request vẫn được phép, thường gặp khi gõ URL trực tiếp trên browser, dùng Postman, curl hoặc same-origin request.
+- Nếu origin không nằm trong whitelist, server tạo lỗi `Not allowed by CORS`.
+- `optionsSuccessStatus: 200` trả status `200` cho preflight request thành công.
+
+Đăng ký middleware CORS:
+
+```js
+app.use(cors(corsOptions));
+```
+
+## 7. Built-in Middleware Của Express
+
+Express có sẵn một số middleware hay dùng.
+
+### `express.urlencoded()`
+
+```js
+app.use(express.urlencoded({ extended: false }));
+```
+
+Middleware này đọc dữ liệu gửi từ form HTML có content type:
+
+```txt
+application/x-www-form-urlencoded
+```
+
+Sau khi parse, dữ liệu nằm trong:
+
+```js
+req.body
+```
+
+Ý nghĩa `extended: false`:
+
+- Chỉ parse dữ liệu form đơn giản.
+- Phù hợp với các form cơ bản.
+- Nếu dùng `extended: true`, Express có thể parse object hoặc array phức tạp hơn.
+
+### `express.json()`
+
+```js
+app.use(express.json());
+```
+
+Middleware này đọc dữ liệu JSON gửi từ client có content type:
+
+```txt
+application/json
+```
+
+Sau khi parse, dữ liệu cũng nằm trong:
+
+```js
+req.body
+```
+
+## 8. Serve Static File Từ Thư Mục `public`
+
+Trong Lesson7, file tĩnh được đặt trong thư mục `public`.
+
+```js
+app.use(express.static(path.join(__dirname, "public")));
+```
+
+Ý nghĩa:
+
+- Express tự tìm file trong thư mục `Lesson7/public`.
+- Không cần viết route riêng cho từng file CSS, TXT hoặc image.
+- Tên thư mục `public` không xuất hiện trên URL.
+
+Ví dụ:
+
+```txt
+Lesson7/public/css/style.css
+Lesson7/public/text/data.txt
+Lesson7/public/img/img1.jpg
+```
+
+Có thể truy cập bằng URL:
+
+```txt
+http://localhost:3500/css/style.css
+http://localhost:3500/text/data.txt
+http://localhost:3500/img/img1.jpg
+```
+
+## 9. Route Trong Lesson7
+
+Route trang chủ:
+
+```js
+app.get(/^\/$|\/index(.html)?$/, (req, res) => {
+    res.sendFile(path.join(__dirname, "views", "index.html"));
+});
+```
+
+Route này xử lý:
+
+```txt
+/
+/index
+/index.html
+```
+
+Route trang mới:
+
+```js
+app.get(/^\/new-page(.html)?$/, (req, res) => {
+    res.sendFile(path.join(__dirname, "views", "new-page.html"));
+});
+```
+
+Route redirect:
+
+```js
+app.get(/^\/old-page(.html)?$/, (req, res) => {
+    res.redirect(301, "/new-page.html");
+});
+```
+
+Ý nghĩa:
+
+- `/old-page` hoặc `/old-page.html` sẽ chuyển sang `/new-page.html`.
+- `301` là redirect vĩnh viễn.
+- Nếu không truyền status code, Express mặc định redirect `302`.
+
+## 10. Route Handler Và Middleware Chain
+
+Route `/hello` có nhiều handler:
+
+```js
+app.get(/^\/hello(\.html)?$/, (req, res, next) => {
+    console.log("attempted to load hello.html");
+    next();
+}, (req, res) => {
+    res.send("Hello World");
+});
+```
+
+Luồng chạy:
+
+1. Request vào `/hello` hoặc `/hello.html`.
+2. Handler đầu tiên log ra terminal.
+3. `next()` chuyển request sang handler tiếp theo.
+4. Handler cuối gửi response `"Hello World"`.
+
+Middleware chain:
+
+```js
+const one = (req, res, next) => {
+    console.log("one");
+    next();
+};
+
+const two = (req, res, next) => {
+    console.log("two");
+    next();
+};
+
+const three = (req, res) => {
+    console.log("three");
+    res.send("Finished!");
+};
+
+app.get(/^\/chain(\.html)?$/, [one, two, three]);
+```
+
+Khi mở:
+
+```txt
+http://localhost:3500/chain
+```
+
+Terminal sẽ in:
+
+```txt
+one
+two
+three
+```
+
+Browser nhận:
+
+```txt
+Finished!
+```
+
+## 11. Bắt Route Không Tồn Tại Với `app.all()`
+
+Sau các route chính, Lesson7 dùng `app.all()` để bắt những request không khớp route nào.
+
+```js
+app.all("/{*splat}", (req, res) => {
+    res.status(404);
+
+    if (req.accepts("html")) {
+        res.sendFile(path.join(__dirname, "views", "404.html"));
+    } else if (req.accepts("json")) {
+        res.json({ error: "404 Not Found" });
+    } else {
+        res.type("txt").send("404 Not Found");
+    }
+});
+```
+
+Ý nghĩa:
+
+- `app.all()`: xử lý tất cả HTTP method như `GET`, `POST`, `PUT`, `DELETE`.
+- `/{*splat}`: wildcard route trong Express 5, dùng để khớp các URL chưa được xử lý.
+- `res.status(404)`: đặt status code là không tìm thấy tài nguyên.
+- `req.accepts("html")`: nếu client nhận HTML, server trả về file `404.html`.
+- `req.accepts("json")`: nếu client nhận JSON, server trả về object JSON.
+- `res.type("txt").send(...)`: nếu không phải HTML hoặc JSON, server trả về text thường.
+
+Phần này giúp server trả 404 rõ ràng hơn thay vì để browser hiện:
+
+```txt
+Cannot GET /ten-route-khong-ton-tai
+```
+
+Lưu ý: nên dùng `else if` sau nhánh HTML để mỗi request chỉ nhận một response.
+
+## 12. Error Handling Middleware
+
+Error handling middleware là middleware chuyên xử lý lỗi.
+
+Trong Express, middleware xử lý lỗi có 4 tham số:
+
+```js
+(err, req, res, next)
+```
+
+Trong `Lesson7/middleware/errorHandler.js`:
+
+```js
+const { logEvents } = require("./logEvents");
+
+const errorHandler = (err, req, res, next) => {
+    logEvents(`${err.name}: ${err.message}`, "errLog.txt");
+    console.error(err.stack);
+    res.status(500).send(err.message);
+};
+
+module.exports = errorHandler;
+```
+
+Ý nghĩa:
+
+- `err`: object lỗi được Express truyền vào.
+- `logEvents(..., "errLog.txt")`: ghi lỗi vào file `errLog.txt`.
+- `console.error(err.stack)`: in stack trace ra terminal.
+- `res.status(500).send(err.message)`: trả lỗi server về client.
+
+Đăng ký error handler:
+
+```js
+app.use(errorHandler);
+```
+
+Lưu ý: error handling middleware thường đặt sau các route, kể cả route 404, vì nó dùng để bắt lỗi phát sinh từ middleware hoặc route phía trên.
+
+## 13. Thứ Tự Middleware Trong Lesson7
+
+Thứ tự xử lý chính trong `Lesson7/sever.js`:
+
+1. Import package và middleware cần dùng.
+2. Tạo app Express bằng `express()`.
+3. Chạy custom logger để ghi log request.
+4. Chạy CORS middleware để kiểm tra origin.
+5. Parse form data bằng `express.urlencoded()`.
+6. Parse JSON bằng `express.json()`.
+7. Serve static file từ thư mục `public`.
+8. Khai báo các route HTML.
+9. Khai báo route handler chain.
+10. Bắt route không tồn tại bằng `app.all("/{*splat}", ...)`.
+11. Đăng ký error handler.
+12. Chạy server bằng `app.listen()`.
+
+## 14. Các URL Có Thể Thử
+
+Sau khi chạy Lesson7, có thể thử:
+
+```txt
+http://localhost:3500/
+http://localhost:3500/index
+http://localhost:3500/index.html
+http://localhost:3500/new-page
+http://localhost:3500/new-page.html
+http://localhost:3500/old-page
+http://localhost:3500/old-page.html
+http://localhost:3500/hello
+http://localhost:3500/hello.html
+http://localhost:3500/chain
+http://localhost:3500/chain.html
+http://localhost:3500/css/style.css
+http://localhost:3500/text/data.txt
+http://localhost:3500/img/img1.jpg
+http://localhost:3500/route-khong-ton-tai
+```
+
+Khi truy cập các URL trên, request log sẽ được ghi vào:
+
+```txt
+Lesson7/logs/reqLog.txt
+```
+
+Nếu có lỗi được chuyển tới error handler, lỗi sẽ được ghi vào:
+
+```txt
+Lesson7/logs/errLog.txt
+```
+
+## 15. Tổng Kết Lesson7
+
+Sau Lesson7, cần nắm được:
+
+- Middleware là function chạy giữa request và response.
+- `app.use()` dùng để đăng ký middleware.
+- Middleware chạy theo thứ tự từ trên xuống dưới.
+- `next()` dùng để chuyển request sang middleware hoặc handler tiếp theo.
+- Có thể tự viết custom middleware như `logger`.
+- Nên tách middleware ra file riêng để code dễ quản lý.
+- `cors` giúp cấu hình origin nào được phép gọi tới server.
+- Whitelist dùng để giới hạn các origin được phép truy cập.
+- `express.urlencoded()` dùng để parse form data.
+- `express.json()` dùng để parse JSON request body.
+- `express.static()` dùng để serve file tĩnh từ thư mục `public`.
+- File trong `public` được truy cập trực tiếp từ URL mà không cần ghi chữ `public`.
+- `app.all()` có thể dùng để bắt mọi HTTP method cho route chưa được xử lý.
+- `req.accepts()` giúp chọn response phù hợp theo header `Accept` của client.
+- Error handling middleware trong Express có 4 tham số: `err`, `req`, `res`, `next`.
+- Error handler nên đặt sau các route để bắt lỗi từ các middleware và route phía trước.
+- Có thể ghi request log vào `reqLog.txt` và error log vào `errLog.txt`.
